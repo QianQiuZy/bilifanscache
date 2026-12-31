@@ -55,7 +55,15 @@ Base URL: `http://<host>:<port>`
 }
 ```
 
-- `404 Not Found`：传入 `uid` 但未找到对应房间。
+- `404 Not Found`：当前配置中找不到对应的房间号或主播 UID。已移除的房间即使仍有缓存也返回 404，无需清理 Redis。
+
+```json
+{
+  "detail": "未找到该 room_id 对应的房间"
+}
+```
+
+按主播 UID 查询时返回以下错误。
 
 ```json
 {
@@ -63,7 +71,7 @@ Base URL: `http://<host>:<port>`
 }
 ```
 
-- `503 Service Unavailable`：目标房间缓存尚未初始化。
+- `503 Service Unavailable`：房间已配置，但粉丝牌缓存尚未初始化。
 
 ```json
 {

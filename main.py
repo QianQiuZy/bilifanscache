@@ -406,6 +406,10 @@ async def get_fans(
             raise HTTPException(status_code=404, detail="未找到该 uid 对应的房间")
 
     assert room_id is not None
+    room = rooms_meta.get(room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail="未找到该 room_id 对应的房间")
+
     room_cache = fans_cache_by_room.get(room_id)
     if room_cache is None:
         room_cache = await _load_room_cache_from_redis(room_id)
@@ -413,7 +417,7 @@ async def get_fans(
             raise HTTPException(status_code=503, detail="该房间粉丝牌缓存尚未初始化，请稍后重试")
 
     guard_cache = await _get_room_guard_cache(room_id)
-    owner_uid = int(rooms_meta[room_id]["uid"])
+    owner_uid = int(room["uid"])
     return {
         "code": 0,
         "msg": "ok",

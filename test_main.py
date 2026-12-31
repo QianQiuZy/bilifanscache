@@ -67,6 +67,33 @@ class FanCountTests(unittest.IsolatedAsyncioTestCase):
         await main._restore_cache_from_redis()
         self.assertEqual(main.fan_counts, {**expected, "psp": 1})
 
+    async def test_unknown_room_ignores_stale_caches(self):
+        room_id = 30655179
+        self.store[main._room_cache_key(room_id)] = '{"10":1}'
+        self.store[main._room_guard_cache_key(room_id)] = '{"10":3}'
+        original = self.store.copy()
+        for cached in (False, True):
+            with self.subTest(in_memory=cached):
+                if cached:
+                    main.fans_cache_by_room[room_id] = {10: 1}
+                    main.guard_cache_by_room[room_id] = {10: 3}
+                response = await self.client.get(f"/fans?room_id={room_id}")
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.json(), {"detail": "未找到该 room_id 对应的房间"})
+        self.assertEqual((await self.client.get("/fans?room_id=999")).status_code, 404)
+        self.assertEqual((await self.client.get("/fans?uid=999")).status_code, 404)
+        self.redis.get.assert_not_awaited()
+        self.assertEqual(self.store, original)
+
+    async def test_configured_room_can_still_warm_up_from_redis(self):
+        self.assertEqual((await self.client.get("/fans?room_id=1")).status_code, 503)
+        self.store[main._room_cache_key(1)] = '{"10":1}'
+        self.store[main._room_guard_cache_key(1)] = '{"10":3}'
+        response = await self.client.get("/fans?room_id=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["uid"], 101)
+        self.assertEqual(response.json()["guard_level"], {"10": 3})
+
     async def test_updates_and_existing_endpoints(self):
         await main._store_room_cache(1, {10: 1, 20: 1}, {10: 3})
         await main._store_room_cache(2, {10: 2}, {})
